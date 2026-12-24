@@ -11,6 +11,7 @@ export const createSaleSchema = z.object({
   })).max(2).optional(),
   tipoVenta: z.enum(['CONTADO', 'CREDITO']).default('CONTADO'),
   descuento: z.number().min(0).default(0),
+  adelantoEfectivo: z.number().nonnegative().optional(),
   fechaVencimiento: z.iso.date('Fecha invalida').optional().nullable(),
   fechaNegocio: z.iso.date('Fecha invalida').optional().nullable(),
   cierreCorregidoId: z.string().uuid('Cierre de caja invalido').optional().nullable(),

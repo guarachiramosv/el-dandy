@@ -1,3 +1,4 @@
+import { creditAdvance } from './creditAdvance';
 import { resolveSaleStock, requireQuantityForUnit } from './inventory-safety';
 import { inventoryTransaction } from '../lib/inventory-transaction';
 import { assertPreviousCashClosed } from './cashClosingPolicy.service';
@@ -20,6 +21,7 @@ type CreateSaleInput = {
   metodoPago: PaymentMethod;
   tipoVenta: SaleType;
   descuento: number;
+  adelantoEfectivo?: number;
   fechaVencimiento?: string | null;
   fechaNegocio?: string | null;
   cierreCorregidoId?: string | null;
@@ -428,6 +430,9 @@ export class SaleService {
       }
       const total = Math.max(subtotal - data.descuento, 0);
       if (total <= 0) throw Object.assign(new Error('El total de la venta debe ser mayor a cero.'), { status: 400 });
+      if (data.adelantoEfectivo && data.tipoVenta !== 'CREDITO') {
+        throw Object.assign(new Error('El adelanto solo aplica a ventas a crédito'), { status: 400 });
+      }
       const pagos = buildSalePayments(total, data.tipoVenta, data.metodoPago, data.pagos);
 
       const venta = await tx.venta.create({
@@ -483,15 +488,22 @@ export class SaleService {
       }
 
       if (data.tipoVenta === 'CREDITO' && data.clienteId) {
+        const advance = creditAdvance(total, data.adelantoEfectivo);
         await tx.cuentaCobrar.create({
           data: {
             clienteId: data.clienteId,
             ventaId: venta.id,
             sucursalId: data.sucursalId,
             montoTotal: total,
-            saldo: total,
+            ...advance,
             fechaVencimiento: parseDueDate(data.fechaVencimiento),
-            estado: 'PENDIENTE',
+            pagos: advance.montoPagado ? { create: {
+              monto: advance.montoPagado,
+              metodoPago: 'EFECTIVO',
+              usuarioId: data.usuarioId,
+              fechaNegocio: businessDay.start,
+              notas: 'Adelanto en efectivo al realizar la venta',
+            } } : undefined,
           },
         });
       }

@@ -44,6 +44,7 @@ export interface SaleDraftValidationInput {
   saleType: "CONTADO" | "CREDITO";
   dueDate: string;
   paymentMethod: PaymentMethod;
+  advance?: number;
   mixedCashAmount: number;
   subtotal: number;
   discount: number;
@@ -59,6 +60,10 @@ export function validateSaleDraft(input: SaleDraftValidationInput): string | nul
   if (input.total <= 0) return "El total de la venta debe ser mayor a cero.";
   if (input.isCorrectionMode && input.correctionReason.trim().length < 5) {
     return "Explica el motivo de la corrección con al menos 5 caracteres.";
+  }
+  const advance = input.advance ?? 0;
+  if (input.saleType === "CREDITO" && (!Number.isFinite(advance) || advance < 0 || Math.round(advance * 100) >= Math.round(input.total * 100))) {
+    return "El adelanto debe ser menor al total. Si paga todo, usa contado.";
   }
   if (input.saleType === "CREDITO" && !input.dueDate) {
     return "Indica la fecha en que el cliente pagará el crédito.";

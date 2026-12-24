@@ -510,6 +510,7 @@ export interface SaleItemInput {
 }
 
 export interface SaleInput {
+  adelantoEfectivo?: number;
   usuarioId: string;
   sucursalId: string;
   clienteId?: string | null;

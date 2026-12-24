@@ -481,6 +481,10 @@ function saleReceiptCopyHtml(sale: Sale, fallbackSellerName: string) {
         <div><span>Descuento</span><strong>${escapeHtml(moneyShort(sale.descuento || 0))}</strong></div>
         ${paymentBreakdown}
         <div class="grand-total"><span>Total</span><strong>${escapeHtml(moneyShort(sale.total))}</strong></div>
+        ${sale.cuenta ? `
+          <div><span>Pagado</span><strong>${escapeHtml(moneyShort(sale.cuenta.montoPagado))}</strong></div>
+          <div><span>Saldo pendiente</span><strong>${escapeHtml(moneyShort(sale.cuenta.saldo))}</strong></div>
+        ` : ""}
       </div>
 
       <footer>

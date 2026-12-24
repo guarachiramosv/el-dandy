@@ -14,6 +14,8 @@ interface CurrentSalePanelProps {
   saleType: "CONTADO" | "CREDITO";
   mixedCashInput: string;
   mixedQrAmount: number;
+  advanceInput: string;
+  onAdvanceChange: (value: string) => void;
   dueDate: string;
   isClosed: boolean;
   onClear: () => void;
@@ -112,11 +114,19 @@ export function CurrentSalePanel(props: CurrentSalePanelProps) {
         )}
 
         {props.saleType === "CREDITO" && (
-          <label className="mt-3 block text-sm text-gray-400"><span className="mb-1 block">Fecha de vencimiento</span><input type="date" value={props.dueDate} onChange={(event) => props.onDueDateChange(event.target.value)} className="premium-input" /></label>
+          <div className="mt-3 grid grid-cols-2 gap-3 text-sm text-gray-400">
+            <label>Adelanto en efectivo (Bs)
+              <input inputMode="decimal" placeholder="0,00" value={props.advanceInput} onChange={event => props.onAdvanceChange(event.target.value)} className="premium-input mt-1" />
+            </label>
+            <div>Saldo pendiente
+              <strong className="mt-2 block text-lg text-white">{money(Math.max(0, props.total - (Number(props.advanceInput.replace(",", ".")) || 0)))}</strong>
+            </div>
+          <label className="col-span-2 block text-sm text-gray-400"><span className="mb-1 block">Fecha de vencimiento</span><input type="date" value={props.dueDate} onChange={(event) => props.onDueDateChange(event.target.value)} className="premium-input" /></label>
+          </div>
         )}
 
         <button type="button" onClick={props.onCheckout} disabled={props.cart.length === 0 || props.isClosed} className="mt-4 flex min-h-14 w-full items-center justify-center gap-3 rounded-md bg-primary px-5 text-lg font-black text-white transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-gray-700 disabled:text-gray-400">
-          <Banknote size={21} /> Cobrar {money(props.total)}
+          <Banknote size={21} /> {props.saleType === "CREDITO" ? "Registrar crédito" : `Cobrar ${money(props.total)}`}
         </button>
       </div>
     </aside>

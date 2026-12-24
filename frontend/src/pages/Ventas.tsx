@@ -45,6 +45,7 @@ export default function Ventas() {
   const [dailySummary, setDailySummary] = useState<DailySalesSummary | null>(null);
   const [metodoPago, setMetodoPago] = useState<PaymentMethod>("EFECTIVO");
   const [montoEfectivoMixto, setMontoEfectivoMixto] = useState("");
+  const [advanceInput, setAdvanceInput] = useState("");
   const [tipoVenta, setTipoVenta] = useState<"CONTADO" | "CREDITO">("CONTADO");
   const [fechaVencimiento, setFechaVencimiento] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -104,6 +105,10 @@ export default function Ventas() {
 
   const selectedPaymentOption: SellerPaymentOption = tipoVenta === "CREDITO" ? "CREDITO" : metodoPago === "MIXTO" ? "MIXTO" : metodoPago === "QR" ? "QR" : "EFECTIVO";
   const mixedCashAmount = Number(montoEfectivoMixto.replace(",", ".")) || 0;
+  const advance = Number(advanceInput.replace(",", "."));
+  useEffect(() => {
+    if (!cart.length || tipoVenta !== "CREDITO") setAdvanceInput("");
+  }, [cart.length, tipoVenta]);
   const mixedQrAmount = Math.max(Math.round((total - mixedCashAmount) * 100) / 100, 0);
 
   const selectPaymentOption = (option: SellerPaymentOption) => {
@@ -151,6 +156,7 @@ export default function Ventas() {
       isCorrectionMode,
       correctionReason,
       saleType: tipoVenta,
+      advance,
       dueDate: fechaVencimiento,
       paymentMethod: metodoPago,
       mixedCashAmount,
@@ -207,6 +213,7 @@ export default function Ventas() {
       isCorrectionMode,
       correctionReason,
       saleType: tipoVenta,
+      advance,
       dueDate: fechaVencimiento,
       paymentMethod: metodoPago,
       mixedCashAmount,
@@ -225,6 +232,7 @@ export default function Ventas() {
         clienteId,
         metodoPago,
         tipoVenta,
+        adelantoEfectivo: tipoVenta === "CREDITO" ? advance : undefined,
         fechaVencimiento: tipoVenta === "CREDITO" && fechaVencimiento ? fechaVencimiento : null,
         fechaNegocio: correctionDate,
         cierreCorregidoId: correctionClosingId,
@@ -312,6 +320,10 @@ export default function Ventas() {
           saleType={tipoVenta}
           mixedCashInput={montoEfectivoMixto}
           mixedQrAmount={mixedQrAmount}
+          advanceInput={advanceInput}
+          onAdvanceChange={value => {
+            if (/^[0-9]*([.,][0-9]{0,2})?$/.test(value)) setAdvanceInput(value);
+          }}
           dueDate={fechaVencimiento}
           isClosed={Boolean(dailySummary?.cerrado)}
           onClear={clearCart}
@@ -336,6 +348,7 @@ export default function Ventas() {
           descuento={descuento}
           metodoPago={metodoPago}
           tipoVenta={tipoVenta}
+          advance={advance}
           mixedCashAmount={mixedCashAmount}
           mixedQrAmount={mixedQrAmount}
           fechaVencimiento={fechaVencimiento}
@@ -366,6 +379,7 @@ function InvoiceModal({
   descuento,
   metodoPago,
   tipoVenta,
+  advance,
   mixedCashAmount,
   mixedQrAmount,
   fechaVencimiento,
@@ -386,6 +400,7 @@ function InvoiceModal({
   descuento: number;
   metodoPago: PaymentMethod;
   tipoVenta: "CONTADO" | "CREDITO";
+  advance: number;
   mixedCashAmount: number;
   mixedQrAmount: number;
   fechaVencimiento: string;
@@ -459,6 +474,10 @@ function InvoiceModal({
                 <Stat label="Metodo" value={salePaymentLabel(tipoVenta, metodoPago)} />
                 {metodoPago === "MIXTO" && <Stat label="Efectivo" value={money(mixedCashAmount)} />}
                 {metodoPago === "MIXTO" && <Stat label="QR" value={money(mixedQrAmount)} />}
+                {tipoVenta === "CREDITO" && <>
+                  <Stat label="Adelanto en efectivo" value={money(advance)} />
+                  <Stat label="Saldo pendiente" value={money(total - advance)} />
+                </>}
                 {tipoVenta === "CREDITO" && <Stat label="Vence" value={formatInputDate(fechaVencimiento)} />}
               </div>
             </div>
@@ -512,6 +531,10 @@ function SaleDetailModal({ sale, onClose, onPrint }: { sale: Sale; onClose: () =
             <Stat label="Descuento" value={money(sale.descuento || 0)} />
             <Stat label="Total" value={money(sale.total)} />
           </div>
+          {sale.cuenta && <div className="grid grid-cols-2 gap-3">
+            <Stat label="Adelanto en efectivo" value={money(sale.cuenta.montoPagado)} />
+            <Stat label="Saldo pendiente" value={money(sale.cuenta.saldo)} />
+          </div>}
           {sale.metodoPago === "MIXTO" && sale.pagos && (
             <div className="grid grid-cols-2 gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
               {sale.pagos.map((pago) => <Stat key={pago.metodoPago} label={pago.metodoPago} value={money(pago.monto)} />)}
