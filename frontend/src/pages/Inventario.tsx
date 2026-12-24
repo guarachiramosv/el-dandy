@@ -132,11 +132,12 @@ const inventoryPdfBytes = (report: ProductInventoryReport, variant: "period" | "
   const columns = isCurrentInventory
       ? [
         { label: "Cod", x: 36, width: 42, chars: 8, align: "left" },
-        { label: "Nombre", x: 86, width: 158, chars: 32, align: "left" },
-        { label: "Cod producto", x: 252, width: 66, chars: 14, align: "left" },
-        { label: "Estante", x: 326, width: 48, chars: 10, align: "left" },
-        { label: "Precio", x: 382, width: 52, chars: 10, align: "right" },
-        { label: "Santa Cruz", x: 442, width: 52, chars: 10, align: "right" },
+        { label: "Nombre", x: 86, width: 98, chars: 20, align: "left" },
+        { label: "Cod producto", x: 192, width: 66, chars: 14, align: "left" },
+        { label: "Estante", x: 266, width: 48, chars: 10, align: "left" },
+        { label: "Precio", x: 322, width: 52, chars: 10, align: "right" },
+        { label: "Santa Cruz", x: 382, width: 52, chars: 10, align: "right" },
+        { label: "Santa Cruz 2", x: 442, width: 52, chars: 12, align: "right" },
         { label: "Cochabamba", x: 504, width: 54, chars: 10, align: "right" },
       ]
     : [
@@ -201,6 +202,7 @@ const inventoryPdfBytes = (report: ProductInventoryReport, variant: "period" | "
             inventoryShelf(item.ubicacion),
             salePriceLabel(item),
             `${formatInventoryQuantity(getBranchStockValue(item, "Santa Cruz"))} u`,
+            `${formatInventoryQuantity(getBranchStockValue(item, "Santa Cruz 2"))} u`,
             `${formatInventoryQuantity(getBranchStockValue(item, "Cochabamba"))} u`,
           ]
         : [
@@ -610,6 +612,7 @@ export default function Inventario() {
                   {isSeller ? (
                     <>
                       <th className="p-3">Stock Santa Cruz</th>
+                      <th className="p-3">Stock Santa Cruz 2</th>
                       <th className="p-3">Stock Cochabamba</th>
                     </>
                   ) : <th className="p-3">Stock</th>}
@@ -659,7 +662,7 @@ export default function Inventario() {
                           {isSeller ? sellerShelf(product, user?.sucursalId) : product.ubicacion || "Sin ubicacion"}
                         </span>
                       </td>
-                      {isSeller ? ["Santa Cruz", "Cochabamba"].map((branchName) => {
+                      {isSeller ? ["Santa Cruz", "Santa Cruz 2", "Cochabamba"].map((branchName) => {
                         const stock = getSellerBranchStock(product, branchName);
                         return (
                           <td key={branchName} className={`p-3 whitespace-nowrap font-bold ${stock <= (product.stockMinimo ?? 5) ? "text-red-300" : "text-green-300"}`}>
@@ -1325,6 +1328,7 @@ function InventoryPrintArea({ report }: { report: ProductInventoryReport | null 
             <th className="p-2 text-right">Stock inicio</th>
             <th className="p-2 text-right">Vendido</th>
             <th className="p-2 text-right">Santa Cruz</th>
+            <th className="p-2 text-right">Santa Cruz 2</th>
             <th className="p-2 text-right">Cochabamba</th>
           </tr>
         </thead>
@@ -1342,6 +1346,7 @@ function InventoryPrintArea({ report }: { report: ProductInventoryReport | null 
               <td className="p-2 text-right">{item.stockInicial}</td>
               <td className="p-2 text-right">{item.vendidos}</td>
               <td className="p-2 text-right font-bold">{formatInventoryQuantity(getBranchStockValue(item, "Santa Cruz"))}</td>
+              <td className="p-2 text-right font-bold">{formatInventoryQuantity(getBranchStockValue(item, "Santa Cruz 2"))}</td>
               <td className="p-2 text-right font-bold">{formatInventoryQuantity(getBranchStockValue(item, "Cochabamba"))}</td>
             </tr>
           ))}

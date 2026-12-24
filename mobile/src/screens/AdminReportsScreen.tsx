@@ -114,9 +114,9 @@ function printHtml(report: SalesHistoryReport, inventory: ProductInventoryReport
         </table>
         <h2>Inventario por sucursal</h2>
         <table>
-          <thead><tr><th>Codigo</th><th>Producto</th><th>Estante</th><th class="right">Precio</th><th class="right">Santa Cruz</th><th class="right">Cochabamba</th><th class="right">Total</th></tr></thead>
+          <thead><tr><th>Codigo</th><th>Producto</th><th>Estante</th><th class="right">Precio</th><th class="right">Santa Cruz</th><th class="right">Santa Cruz 2</th><th class="right">Cochabamba</th><th class="right">Total</th></tr></thead>
           <tbody>
-            ${inventoryRows.map((item) => `<tr><td>${escapeHtml(item.codigo)}</td><td>${escapeHtml(item.descripcion)}</td><td>${escapeHtml(item.ubicacion || '')}</td><td class="right">${money(item.precioVenta)}</td><td class="right">${getBranchStock(item, 'Santa Cruz')}</td><td class="right">${getBranchStock(item, 'Cochabamba')}</td><td class="right">${item.stockActual}</td></tr>`).join('')}
+            ${inventoryRows.map((item) => `<tr><td>${escapeHtml(item.codigo)}</td><td>${escapeHtml(item.descripcion)}</td><td>${escapeHtml(item.ubicacion || '')}</td><td class="right">${money(item.precioVenta)}</td><td class="right">${getBranchStock(item, 'Santa Cruz')}</td><td class="right">${getBranchStock(item, 'Santa Cruz 2')}</td><td class="right">${getBranchStock(item, 'Cochabamba')}</td><td class="right">${item.stockActual}</td></tr>`).join('')}
           </tbody>
         </table>
       </body>
@@ -342,6 +342,7 @@ export default function AdminReportsScreen({ session }: { session: Session }) {
                 <Text style={styles.rowMeta}>{item.ubicacion || 'Sin estante'} · {money(item.precioVenta)}</Text>
                 <View style={styles.branchRow}>
                   <Text style={styles.branchPill}>Santa Cruz: {getBranchStock(item, 'Santa Cruz')}</Text>
+                  <Text style={styles.branchPill}>Santa Cruz 2: {getBranchStock(item, 'Santa Cruz 2')}</Text>
                   <Text style={styles.branchPill}>Cochabamba: {getBranchStock(item, 'Cochabamba')}</Text>
                   <Text style={styles.branchPill}>Total: {item.stockActual}</Text>
                 </View>
