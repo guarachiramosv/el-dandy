@@ -60,10 +60,10 @@ const trabajoInclude = {
 } satisfies Prisma.RemachadoTrabajoInclude;
 
 export class RemachadoService {
-  async summary() {
+  async summary(admin = false) {
     const [medidas, remaches, trabajos, movimientos] = await Promise.all([
-      prisma.remachadoMedida.findMany({ orderBy: { medida: 'asc' } }),
-      prisma.remachadoRemache.findMany({ orderBy: { codigo: 'asc' } }),
+      prisma.remachadoMedida.findMany({ where: { activo: true }, orderBy: { medida: 'asc' } }),
+      prisma.remachadoRemache.findMany({ where: { activo: true }, orderBy: { codigo: 'asc' } }),
       prisma.remachadoTrabajo.findMany({
         include: trabajoInclude,
         orderBy: { createdAt: 'desc' },
@@ -75,7 +75,37 @@ export class RemachadoService {
         take: 100,
       }),
     ]);
-    return { medidas, remaches, trabajos, movimientos };
+    if (!admin) return { medidas, remaches, trabajos, movimientos };
+    // Last activity must not depend on the latest 100 rows of the printable report.
+    const dates = await prisma.remachadoMovimiento.groupBy({
+      by: ['medidaId', 'remacheId', 'tipo'],
+      where: { tipo: { in: ['TRABAJO', 'INGRESO'] } },
+      _max: { createdAt: true },
+    });
+    const latest = new Map(dates.map(row => [`${row.medidaId ?? row.remacheId}:${row.tipo}`, row._max.createdAt]));
+    function dated<T extends { id: string }>(item: T) {
+      return { ...item, ultimaVenta: latest.get(`${item.id}:TRABAJO`), ultimoIngreso: latest.get(`${item.id}:INGRESO`) };
+    }
+    return { medidas: medidas.map(dated), remaches: remaches.map(dated), trabajos, movimientos };
+  }
+
+  async history(params: { medidaId?: string; remacheId?: string; tipo?: 'INGRESO' | 'TRABAJO' | 'AJUSTE'; search?: string; cursor?: string }) {
+    const { medidaId, remacheId, tipo, search, cursor } = params;
+    const text = { contains: search, mode: 'insensitive' as const };
+    const rows = await prisma.remachadoMovimiento.findMany({
+      where: {
+        medidaId, remacheId, tipo,
+        OR: search ? [
+          { notas: text }, { medida: { medida: text } }, { medida: { descripcion: text } },
+          { remache: { codigo: text } }, { remache: { nombre: text } }, { usuario: { nombre: text } },
+        ] : undefined,
+      },
+      include: { medida: true, remache: true, usuario: { select: { nombre: true } } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: 51,
+    });
+    return { items: rows.slice(0, 50), next: rows.length > 50 ? rows[49].id : null };
   }
 
   async createMedida(data: {
@@ -129,7 +159,7 @@ export class RemachadoService {
     remachesPorJuego: number;
     remachesPorMedioJuego: number;
     activo: boolean;
-  }>, usuarioId?: string | null) {
+  }>, usuarioId?: string | null, motivo?: string) {
     return inventoryTransaction(async (tx) => {
       const current = await tx.remachadoMedida.findUnique({ where: { id } });
       if (!current) throw Object.assign(new Error('Medida no encontrada'), { status: 404 });
@@ -150,7 +180,7 @@ export class RemachadoService {
           stockAnterior: current.stockJuegos,
           stockNuevo: updated.stockJuegos,
           cantidad: updated.stockJuegos - current.stockJuegos,
-          notas: `Edicion de medida ${updated.medida}`,
+          notas: data.activo === false ? `Eliminación: ${motivo || "Retiro del catálogo"}` : `Edicion de medida ${updated.medida}`,
         },
       });
       return updated;
@@ -160,7 +190,7 @@ export class RemachadoService {
   async adjustMedidaStock(id: string, data: { cantidadJuegos: number; usuarioId?: string | null; notas?: string | null }) {
     return inventoryTransaction(async (tx) => {
       const medida = await tx.remachadoMedida.findUnique({ where: { id } });
-      if (!medida) throw Object.assign(new Error('Medida no encontrada'), { status: 404 });
+      if (!medida?.activo) throw Object.assign(new Error('Medida no encontrada'), { status: 404 });
 
       const stockAnterior = medida.stockJuegos;
       const stockNuevo = requireValidStock(stockAnterior + data.cantidadJuegos);
@@ -222,7 +252,7 @@ export class RemachadoService {
     stock: number;
     stockMinimo: number;
     activo: boolean;
-  }>, usuarioId?: string | null) {
+  }>, usuarioId?: string | null, motivo?: string) {
     return inventoryTransaction(async (tx) => {
       const current = await tx.remachadoRemache.findUnique({ where: { id } });
       if (!current) throw Object.assign(new Error('Remache no encontrado'), { status: 404 });
@@ -244,7 +274,7 @@ export class RemachadoService {
           stockAnterior: current.stock,
           stockNuevo: updated.stock,
           cantidad: updated.stock - current.stock,
-          notas: `Edicion de remache ${updated.codigo} - ${updated.nombre}`,
+          notas: data.activo === false ? `Eliminación: ${motivo || "Retiro del catálogo"}` : `Edicion de remache ${updated.codigo} - ${updated.nombre}`,
         },
       });
       return updated;
@@ -254,7 +284,7 @@ export class RemachadoService {
   async adjustRemacheStock(id: string, data: { cantidad: number; usuarioId?: string | null; notas?: string | null }) {
     return inventoryTransaction(async (tx) => {
       const remache = await tx.remachadoRemache.findUnique({ where: { id } });
-      if (!remache) throw Object.assign(new Error('Remache no encontrado'), { status: 404 });
+      if (!remache?.activo) throw Object.assign(new Error('Remache no encontrado'), { status: 404 });
 
       const stockAnterior = remache.stock;
       const stockNuevo = requireValidStock(stockAnterior + data.cantidad);
@@ -358,6 +388,9 @@ export class RemachadoService {
       const remacheMap = new Map(remachesDb.map(r => [r.id, r]));
 
       for (const t of data.trabajos) {
+        if (t.remacheId && !remacheMap.get(t.remacheId)?.activo) {
+          throw Object.assign(new Error('Remache no disponible'), { status: 404 });
+        }
         const m = medidaMap.get(t.medidaId);
         if (!m || !m.activo) {
           throw Object.assign(new Error('Medida de balata no disponible'), { status: 404 });

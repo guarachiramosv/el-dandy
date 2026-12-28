@@ -528,6 +528,8 @@ export interface SaleInput {
 }
 
 export interface RemachadoMedida {
+  ultimaVenta?: string;
+  ultimoIngreso?: string;
   id: string;
   medida: string;
   descripcion?: string | null;
@@ -543,6 +545,8 @@ export interface RemachadoMedida {
 }
 
 export interface RemachadoRemache {
+  ultimaVenta?: string;
+  ultimoIngreso?: string;
   id: string;
   codigo: string;
   nombre: string;

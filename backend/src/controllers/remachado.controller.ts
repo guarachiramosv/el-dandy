@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { Request, Response } from 'express';
 import { asyncHandler } from '../middlewares/asyncHandler';
 import { RemachadoService } from '../services/remachado.service';
@@ -11,9 +12,23 @@ import {
 
 const service = new RemachadoService();
 
-export const getRemachadoSummary = asyncHandler(async (_req: Request, res: Response) => {
-  res.json({ success: true, data: await service.summary() });
+export const getRemachadoSummary = asyncHandler(async (req: Request, res: Response) => {
+  res.json({ success: true, data: await service.summary(req.user?.role === 'ADMIN') });
 });
+
+const historyQuery = z.object({
+  medidaId: z.string().uuid().optional(),
+  remacheId: z.string().uuid().optional(),
+  tipo: z.enum(['INGRESO', 'AJUSTE', 'TRABAJO']).optional(),
+  search: z.string().trim().max(120).optional(),
+  cursor: z.string().uuid().optional(),
+});
+
+export const getHistory = asyncHandler(async (req: Request, res: Response) => {
+  res.json({ success: true, data: await service.history(historyQuery.parse(req.query)) });
+});
+
+const motivo = z.string().trim().min(1).max(240).optional();
 
 export const createMedida = asyncHandler(async (req: Request, res: Response) => {
   const parsed = upsertRemachadoMedidaSchema.parse(req.body);
@@ -21,8 +36,8 @@ export const createMedida = asyncHandler(async (req: Request, res: Response) => 
 });
 
 export const updateMedida = asyncHandler(async (req: Request, res: Response) => {
-  const parsed = upsertRemachadoMedidaSchema.partial().parse(req.body);
-  res.json({ success: true, data: await service.updateMedida(String(req.params.id), parsed, req.user?.id || null) });
+  const { motivo: reason, ...parsed } = upsertRemachadoMedidaSchema.partial().extend({ motivo }).parse(req.body);
+  res.json({ success: true, data: await service.updateMedida(String(req.params.id), parsed, req.user?.id || null, reason) });
 });
 
 export const adjustMedidaStock = asyncHandler(async (req: Request, res: Response) => {
@@ -42,8 +57,8 @@ export const createRemache = asyncHandler(async (req: Request, res: Response) =>
 });
 
 export const updateRemache = asyncHandler(async (req: Request, res: Response) => {
-  const parsed = upsertRemachadoRemacheSchema.partial().parse(req.body);
-  res.json({ success: true, data: await service.updateRemache(String(req.params.id), parsed, req.user?.id || null) });
+  const { motivo: reason, ...parsed } = upsertRemachadoRemacheSchema.partial().extend({ motivo }).parse(req.body);
+  res.json({ success: true, data: await service.updateRemache(String(req.params.id), parsed, req.user?.id || null, reason) });
 });
 
 export const adjustRemacheStock = asyncHandler(async (req: Request, res: Response) => {

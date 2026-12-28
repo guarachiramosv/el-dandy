@@ -28,6 +28,8 @@ export const createRemachadoMedida = async (data: {
 };
 
 export const updateRemachadoMedida = async (id: string, data: Partial<{
+  activo: boolean;
+  motivo: string;
   medida: string;
   descripcion?: string | null;
   stockJuegos?: number;
@@ -61,6 +63,8 @@ export const createRemachadoRemache = async (data: {
 };
 
 export const updateRemachadoRemache = async (id: string, data: Partial<{
+  activo: boolean;
+  motivo: string;
   codigo: string;
   nombre: string;
   medida?: string | null;
@@ -107,3 +111,18 @@ export const createRemachadoTrabajo = async (data: {
   const response = await api.post<{ success: boolean; data: RemachadoTrabajo }>('/remachado/trabajos', data);
   return response.data.data;
 };
+
+export type MovementQuery = {
+  medidaId?: string;
+  remacheId?: string;
+  tipo?: 'INGRESO' | 'AJUSTE' | 'TRABAJO';
+  search?: string;
+  cursor?: string;
+};
+
+export async function fetchMovements(params: MovementQuery, signal: AbortSignal) {
+  const result = await api.get<{ data: { items: RemachadoMovimiento[]; next: string | null } }>(
+    '/remachado/historial', { params, signal },
+  );
+  return result.data.data;
+}

@@ -1,3 +1,4 @@
+import { BranchHeader, BranchStock, ProductPhotos } from "../components/admin/ProductStockDisplay";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRightLeft, Box, CalendarClock, Download, Eye, History, ImageIcon, LoaderCircle, MapPin, Printer, Search, ShoppingCart, UserRound, X } from "lucide-react";
@@ -609,15 +610,15 @@ export default function Inventario() {
                   <th className="p-3">Codigo</th>
                   <th className="p-3">Producto</th>
                   {isSeller && <th className="p-3">Condicion</th>}
-                  <th className="p-3">Sucursal</th>
-                  <th className="p-3">Estante</th>
                   {isSeller ? (
                     <>
+                      <th className="p-3">Sucursal</th>
+                      <th className="p-3">Estante</th>
                       <th className="p-3">Stock Santa Cruz</th>
                       <th className="p-3">Stock Santa Cruz 2</th>
                       <th className="p-3">Stock Cochabamba</th>
                     </>
-                  ) : <th className="p-3">Stock</th>}
+                  ) : <BranchHeader inventory />}
                   <th className="p-3">Minimo</th>
                   <th className="p-3 text-right">Precio</th>
                   <th className="p-3 text-right">Acciones</th>
@@ -629,7 +630,7 @@ export default function Inventario() {
                   return (
                     <tr key={product.id} className="hover:bg-grafito-800/50">
                       <td className="p-3">
-                        {image ? (
+                        {!isSeller ? <ProductPhotos product={product} /> : image ? (
                           <button type="button" onClick={() => setLightboxImage({ url: image, alt: product.descripcion })}>
                             <img src={image} alt={product.descripcion} className="h-11 w-11 rounded-lg object-cover" />
                           </button>
@@ -656,25 +657,23 @@ export default function Inventario() {
                           </span>
                         </td>
                       )}
-                      <td className="p-3 text-gray-300">
-                        <span className="block">{isSeller ? sellerBranchName(product, user) : product.sucursal?.nombre}</span>
-                      </td>
-                      <td className="p-3">
-                        <span className="inline-flex rounded-lg border border-primary/30 bg-primary/10 px-3 py-1 text-sm font-bold text-primary-light">
-                          {isSeller ? sellerShelf(product, user?.sucursalId) : product.ubicacion || "Sin ubicacion"}
-                        </span>
-                      </td>
-                      {isSeller ? ["Santa Cruz", "Santa Cruz 2", "Cochabamba"].map((branchName) => {
-                        const stock = getSellerBranchStock(product, branchName);
-                        return (
-                          <td key={branchName} className={`p-3 whitespace-nowrap font-bold ${stock <= (product.stockMinimo ?? 5) ? "text-red-300" : "text-green-300"}`}>
-                            {formatInventoryQuantity(stock)} {getUnitLabel(product)}
+                      {!isSeller ? <BranchStock product={product} inventory /> : (
+                        <>
+                          <td className="p-3 text-gray-300">{sellerBranchName(product, user)}</td>
+                          <td className="p-3">
+                            <span className="inline-flex rounded-lg border border-primary/30 bg-primary/10 px-3 py-1 text-sm font-bold text-primary-light">
+                              {sellerShelf(product, user?.sucursalId)}
+                            </span>
                           </td>
-                        );
-                      }) : (
-                        <td className={`p-3 font-bold ${product.stock <= (product.stockMinimo || 5) ? "text-red-300" : "text-green-300"}`}>
-                          {product.stock} {getUnitLabel(product)}
-                        </td>
+                          {["Santa Cruz", "Santa Cruz 2", "Cochabamba"].map((branchName) => {
+                            const stock = getSellerBranchStock(product, branchName);
+                            return (
+                              <td key={branchName} className={`p-3 whitespace-nowrap font-bold ${stock <= (product.stockMinimo ?? 5) ? "text-red-300" : "text-green-300"}`}>
+                                {formatInventoryQuantity(stock)} {getUnitLabel(product)}
+                              </td>
+                            );
+                          })}
+                        </>
                       )}
                       <td className="p-3 text-gray-300">{product.stockMinimo || 5} {getUnitLabel(product)}</td>
                       <td className="p-3 text-right text-primary-light">Bs {product.precioVenta.toLocaleString()}</td>

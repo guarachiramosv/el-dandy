@@ -6,6 +6,7 @@ import {
   createRemache,
   createTrabajo,
   getRemachadoSummary,
+  getHistory,
   updateMedida,
   updateRemache,
 } from '../controllers/remachado.controller';
@@ -14,6 +15,7 @@ import { requireAdmin } from '../middlewares/auth';
 const router = Router();
 
 router.get('/', getRemachadoSummary);
+router.get('/historial', requireAdmin, getHistory);
 router.post('/medidas', requireAdmin, createMedida);
 router.patch('/medidas/:id', requireAdmin, updateMedida);
 router.post('/medidas/:id/stock', requireAdmin, adjustMedidaStock);
