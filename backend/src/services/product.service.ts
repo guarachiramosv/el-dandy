@@ -286,7 +286,8 @@ export class ProductService {
     if (search) and.push(this.buildSearchFilter(search));
     if (and.length > 0) where.AND = and;
 
-    if (search) {
+    // Full lists paginate database matches directly so later matches remain reachable.
+    if (search && params.view === 'sale') {
       const candidateLimit = Math.min(Math.max(page * limit * 4, 200), SEARCH_CANDIDATE_LIMIT);
       let candidates = await prisma.producto.findMany({
         where,

@@ -8,7 +8,7 @@ const service = new CustomerService();
 export const getAllCustomers = asyncHandler(async (req: Request, res: Response) => {
   const search = typeof req.query.search === 'string' ? req.query.search : undefined;
   const activo = req.query.activo === undefined ? undefined : req.query.activo === 'true';
-  const data = await service.getAll({ search, activo });
+  const data = await service.getAll({ search, activo, conDeuda: req.query.conDeuda === 'true' });
   res.json({ success: true, data });
 });
 

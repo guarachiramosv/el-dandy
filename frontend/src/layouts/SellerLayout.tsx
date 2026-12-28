@@ -112,7 +112,7 @@ export default function SellerLayout() {
             <Hammer size={17} className="mr-3" /> Remachado
           </NavLink>
           <NavLink to="/seller/clientes" className={navLinkClass}>
-            <Users size={17} className="mr-3" /> Clientes
+            <Users size={17} className="mr-3" /> Clientes y créditos
           </NavLink>
           <NavLink to="/seller/cotizaciones" className={navLinkClass}>
             <FileSignature size={17} className="mr-3" /> Cotizaciones

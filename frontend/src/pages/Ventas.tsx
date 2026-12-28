@@ -188,6 +188,9 @@ export default function Ventas() {
 
     if (existing) {
       if (tipoVenta === "CREDITO" && phone && !existing.telefono) {
+        if (user?.role !== "ADMIN") {
+          throw new Error("El cliente no tiene celular registrado. Pide a un administrador que lo agregue antes de vender a crédito.");
+        }
         const updated = await updateCustomer(existing.id, { telefono: phone });
         setCustomers((prev) => prev.map((customer) => customer.id === updated.id ? updated : customer));
       }

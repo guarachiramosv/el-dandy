@@ -56,6 +56,20 @@ export class CustomerService {
     });
   }
 
+  private readonly creditDetails = {
+    pagos: {
+      orderBy: { createdAt: 'asc' },
+      include: { usuario: { select: { nombre: true, role: true } } },
+    },
+    venta: { select: {
+      sucursal: { select: { nombre: true } },
+      detalles: { select: {
+        id: true, cantidad: true, descripcion: true, subtotal: true,
+        producto: { select: { descripcion: true } },
+      } },
+    } },
+  } satisfies Prisma.CuentaCobrarInclude;
+
   private includeSummary = {
     ventas: {
       orderBy: { createdAt: 'desc' },
@@ -70,9 +84,10 @@ export class CustomerService {
     },
   } satisfies Prisma.ClienteInclude;
 
-  async getAll(params: { search?: string; activo?: boolean }) {
+  async getAll(params: { search?: string; activo?: boolean; conDeuda?: boolean }) {
     await this.refreshOverdueAccounts();
     const where: Prisma.ClienteWhereInput = {};
+    if (params.conDeuda) where.cuentas = { some: { saldo: { gt: 0 } } };
     if (params.activo !== undefined) where.activo = params.activo;
     if (params.search) {
       where.OR = [
@@ -110,7 +125,7 @@ export class CustomerService {
         },
         cuentas: {
           orderBy: { createdAt: 'desc' },
-          include: { pagos: true, venta: true },
+          include: this.creditDetails,
         },
       },
     });
@@ -206,10 +221,20 @@ export class CustomerService {
   }
 
   async delete(id: string) {
-    return prisma.cliente.update({
-      where: { id },
-      data: { activo: false },
-    });
+    return prisma.$transaction(async tx => {
+      const customer = await tx.cliente.findUniqueOrThrow({
+        where: { id },
+        select: { _count: { select: { ventas: true, cuentas: true } },
+          cuentas: { where: { saldo: { gt: 0 } }, take: 1, select: { id: true } } },
+      });
+      if (customer.cuentas.length) {
+        throw Object.assign(new Error('El cliente tiene saldo pendiente.'), { status: 409 });
+      }
+      if (customer._count.ventas || customer._count.cuentas) {
+        return tx.cliente.update({ where: { id }, data: { activo: false } });
+      }
+      return tx.cliente.delete({ where: { id } });
+    }, { isolationLevel: 'Serializable' });
   }
 
   async addPayment(cuentaId: string, data: { monto: number; metodoPago: any; usuarioId: string; notas?: string | null }) {
@@ -242,13 +267,25 @@ export class CustomerService {
       if (cierre && cierre.estado !== CashClosingStatus.OBSERVADO) {
         throw Object.assign(new Error('La caja de hoy ya fue cerrada. No se pueden registrar cobros de credito.'), { status: 409 });
       }
-      if (data.monto > cuenta.saldo) {
+      if (data.monto > Math.round(cuenta.saldo * 100) / 100) {
         throw Object.assign(new Error(`El pago excede el saldo pendiente de Bs ${cuenta.saldo}`), { status: 400 });
       }
 
-      const montoPagado = cuenta.montoPagado + data.monto;
-      const saldo = Math.max(cuenta.saldo - data.monto, 0);
+      const cents = Math.round(data.monto * 100);
+      if (!Number.isSafeInteger(cents) || cents / 100 !== data.monto) {
+        throw Object.assign(new Error('Usa hasta dos decimales.'), { status: 400 });
+      }
+      const montoPagado = (Math.round(cuenta.montoPagado * 100) + cents) / 100;
+      const saldo = (Math.round(cuenta.saldo * 100) - cents) / 100;
       const estado: DebtStatus = saldo === 0 ? 'PAGADA' : 'PARCIAL';
+
+      const changed = await tx.cuentaCobrar.updateMany({
+        where: { id: cuentaId, saldo: cuenta.saldo },
+        data: { montoPagado, saldo, estado },
+      });
+      if (!changed.count) {
+        throw Object.assign(new Error('El saldo cambió. Vuelve a abrir el cliente antes de cobrar.'), { status: 409 });
+      }
 
       await tx.pagoCredito.create({
         data: {
@@ -261,10 +298,9 @@ export class CustomerService {
         },
       });
 
-      return tx.cuentaCobrar.update({
+      return tx.cuentaCobrar.findUniqueOrThrow({
         where: { id: cuentaId },
-        data: { montoPagado, saldo, estado },
-        include: { pagos: true, cliente: { omit: { password: true } }, venta: true },
+        include: this.creditDetails,
       });
     });
   }

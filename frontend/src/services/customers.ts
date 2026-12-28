@@ -13,9 +13,9 @@ export type CustomerInput = {
   activo?: boolean;
 };
 
-export const fetchCustomers = async (search = ''): Promise<Customer[]> => {
+export const fetchCustomers = async (search = '', withDebtOnly = false): Promise<Customer[]> => {
   const response = await api.get<{ success: boolean; data: Customer[] }>('/customers', {
-    params: search ? { search } : undefined,
+    params: { search: search || undefined, activo: true, conDeuda: withDebtOnly || undefined },
   });
   return response.data.data;
 };

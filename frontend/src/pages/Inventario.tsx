@@ -277,13 +277,14 @@ export default function Inventario() {
   const navigate = useNavigate();
   const user = getCurrentUser();
   const isSeller = user?.role === "SELLER";
-  const { data: products, loading, error } = useProducts("active", {
-    scope: isSeller ? "all" : "branch",
-    refreshIntervalMs: isSeller ? 10000 : 0,
-  });
   const [movements, setMovements] = useState<StockMovement[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [tab, setTab] = useState<"PRODUCTOS" | "KARDEX" | "TRANSFERIR">("PRODUCTOS");
+  const { data: products, loading, error, hasMore, loadMore } = useProducts("active", {
+    search: tab === "TRANSFERIR" ? undefined : searchTerm,
+    scope: isSeller ? "all" : "branch",
+    refreshIntervalMs: isSeller ? 10000 : 0,
+  });
   const [origen, setOrigen] = useState("");
   const [destino, setDestino] = useState("");
   const [originSearch, setOriginSearch] = useState("");
@@ -519,8 +520,7 @@ export default function Inventario() {
     }
   };
 
-  if (loading) return <div className="p-6 text-white">Cargando inventario...</div>;
-  if (error) return <div className="p-6 text-red-400">{error}</div>;
+
 
   const tabs: Array<"PRODUCTOS" | "KARDEX" | "TRANSFERIR"> = isSeller ? ["PRODUCTOS"] : ["PRODUCTOS", "KARDEX", "TRANSFERIR"];
 
@@ -558,6 +558,8 @@ export default function Inventario() {
 
       {message && <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-primary-light">{message}</div>}
 
+      {loading && <p role="status">Cargando productos...</p>}
+      {error && <p role="alert">{error}</p>}
       {tab === "PRODUCTOS" && (
         <>
           <div className="rounded-xl border border-white/10 bg-grafito-900/80 p-4 shadow-inner">
@@ -704,7 +706,8 @@ export default function Inventario() {
                 })}
               </tbody>
             </table>
-            {filtered.length === 0 && (
+            {!loading && hasMore && <button className="btn-secondary m-3" onClick={loadMore}>Cargar 50 más</button>}
+            {!loading && !error && filtered.length === 0 && (
               <div className="border-t border-gray-800 p-10 text-center text-gray-500">
                 No hay productos para mostrar.
               </div>

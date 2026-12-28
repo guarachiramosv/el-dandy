@@ -1,3 +1,4 @@
+import customerRoutes from '../src/routes/customer.routes';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
@@ -56,6 +57,7 @@ test('seller cannot change catalogs, branches, upload product images or read adm
   const original = prisma.usuario.findUnique;
   (prisma.usuario as any).findUnique = async () => ({ id: userId, role: 'SELLER', sucursalId: 'branch', activo: true });
   const app = express();
+  app.use('/customers', requireAuth, customerRoutes);
   app.use('/products', requireAuth, productRoutes);
   app.use('/inventory', requireAuth, inventoryRoutes);
   app.use('/remachado', requireAuth, remachadoRoutes);
@@ -66,7 +68,7 @@ test('seller cannot change catalogs, branches, upload product images or read adm
   app.use('/uploads', requireAuth, uploadRoutes);
   app.use('/reports', requireAuth, requireAdmin, reportRoutes);
   try { await withServer(app, async base => {
-    for (const [method, path] of [['POST','/products'],['PUT','/products/id'],['PATCH','/products/id/stock'],['PATCH','/products/id/branches/branch/status'],['DELETE','/products/id'],['PATCH','/products/id/restore'],['PATCH','/products/id/discontinue'],['POST','/inventory/adjustments'],['POST','/inventory/transfers'],['POST','/remachado/medidas'],['PATCH','/remachado/medidas/id'],['POST','/remachado/medidas/id/stock'],['POST','/remachado/remaches'],['PATCH','/remachado/remaches/id'],['POST','/remachado/remaches/id/stock'],['POST','/purchases'],['POST','/categories'],['PUT','/categories/id'],['DELETE','/categories/id'],['POST','/providers'],['PUT','/providers/id'],['DELETE','/providers/id'],['POST','/branches'],['PUT','/branches/id'],['DELETE','/branches/id'],['POST','/uploads/products/id/image'],['POST','/uploads/products/id/images'],['GET','/reports/sales-history']]) {
+    for (const [method, path] of [['PUT','/customers/id'],['DELETE','/customers/id'],['POST','/products'],['PUT','/products/id'],['PATCH','/products/id/stock'],['PATCH','/products/id/branches/branch/status'],['DELETE','/products/id'],['PATCH','/products/id/restore'],['PATCH','/products/id/discontinue'],['POST','/inventory/adjustments'],['POST','/inventory/transfers'],['POST','/remachado/medidas'],['PATCH','/remachado/medidas/id'],['POST','/remachado/medidas/id/stock'],['POST','/remachado/remaches'],['PATCH','/remachado/remaches/id'],['POST','/remachado/remaches/id/stock'],['POST','/purchases'],['POST','/categories'],['PUT','/categories/id'],['DELETE','/categories/id'],['POST','/providers'],['PUT','/providers/id'],['DELETE','/providers/id'],['POST','/branches'],['PUT','/branches/id'],['DELETE','/branches/id'],['POST','/uploads/products/id/image'],['POST','/uploads/products/id/images'],['GET','/reports/sales-history']]) {
       assert.equal((await fetch(base + path, { method, headers: { Authorization: `Bearer ${token()}` } })).status, 403, `${method} ${path}`);
     }
   }); } finally { prisma.usuario.findUnique = original; }

@@ -72,7 +72,7 @@ export default function Productos() {
   } | null>(null);
   const [statusFilter, setStatusFilter] = useState<ProductStatusFilter | "deleted">('active');
   const productStatusFilter: ProductStatusFilter = statusFilter === "deleted" ? "active" : statusFilter;
-  const { data: filteredFetchedProducts, loading: filteredLoading, error: filteredError } = useProducts(productStatusFilter);
+  const { data: filteredFetchedProducts, loading: filteredLoading, error: filteredError, hasMore, loadMore } = useProducts(productStatusFilter, { search: searchTerm });
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -381,8 +381,7 @@ export default function Productos() {
     if (nextStatus === "deleted") void loadDeletionHistory();
   };
 
-  if (filteredLoading) return <div className="p-6 text-white">Cargando productos...</div>;
-  if (filteredError) return <div className="p-6 text-red-400">Error al cargar productos: {filteredError}</div>;
+
 
   return (
     <div className="flex flex-col h-full space-y-6">
@@ -421,6 +420,9 @@ export default function Productos() {
         {statusFilter === "deleted" ? (
           <DeletionHistoryTable items={deletionHistory} loading={loadingHistory} />
         ) : (
+          <>
+          {filteredLoading && <p role="status">Cargando productos...</p>}
+          {filteredError && <p role="alert">{filteredError}</p>}
           <ProductTable
             products={filteredProducts}
             onEdit={handleEdit}
@@ -429,6 +431,8 @@ export default function Productos() {
             onAddStock={handleAddStockRequest}
             onRestore={handleRestore}
           />
+          {!filteredLoading && hasMore && <button className="btn-secondary m-3" onClick={loadMore}>Cargar 50 más</button>}
+          </>
         )}
       </div>
 

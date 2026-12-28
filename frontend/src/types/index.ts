@@ -242,6 +242,7 @@ export interface StockAlert {
 }
 
 export interface CreditPayment {
+  usuario?: Pick<User, 'nombre' | 'role'>;
   id: string;
   cuentaId: string;
   monto: number;
@@ -269,6 +270,7 @@ export interface CashExpense {
 }
 
 export interface CreditAccount {
+  venta?: Pick<Sale, 'detalles'> & { sucursal?: { nombre: string } };
   id: string;
   clienteId: string;
   ventaId: string;
