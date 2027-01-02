@@ -8,10 +8,11 @@ import { createSaleSchema, closeCashRegisterSchema } from '../src/validators/sal
 const sale = { id: 'corrected-sale', fechaNegocio: new Date('2026-10-30T04:00:00Z'), createdAt: new Date('2026-10-31T22:40:18Z'), total: 230, subtotal: 231, descuento: 1, tipoVenta: 'CONTADO', metodoPago: 'EFECTIVO', esCorreccionCierre: true, motivoCorreccion: 'subir venta', sucursalId: 'branch', sucursal: { nombre: 'Santa Cruz' }, usuario: { nombre: 'Vendedor de prueba', sucursal: { nombre: 'Santa Cruz' } }, detalles: [{ productoId: 'retener', cantidad: 2, subtotal: 200, costoUnitario: 90, producto: { id: 'retener', codigo: '0045', descripcion: 'Reten Scania', precioCompra: 90 } }], pagos: [] };
 
 test('corrected sale belongs to business day and retains registration date and correction metadata', async () => {
-  const originals = [prisma.venta.findMany, prisma.gastoCaja.findMany, prisma.cierreCaja.findMany];
+  const originals = [prisma.venta.findMany, prisma.gastoCaja.findMany, prisma.cierreCaja.findMany, prisma.pagoCredito.findMany];
   (prisma.venta as any).findMany = async ({ where }: any) => sale.fechaNegocio >= where.fechaNegocio.gte && sale.fechaNegocio < where.fechaNegocio.lt ? [sale] : [];
   (prisma.gastoCaja as any).findMany = async () => [];
   (prisma.cierreCaja as any).findMany = async () => [];
+  (prisma.pagoCredito as any).findMany = async () => [];
   try {
     const service = new ReportService();
     const r = await service.getSalesHistoryReport({ period: 'day', value: '2026-10-30' });
@@ -24,7 +25,7 @@ test('corrected sale belongs to business day and retains registration date and c
     assert.equal((await service.getSalesHistoryReport({ period: 'month', value: '2026-10' })).totals.totalVentas, 230);
     assert.equal((await service.getSalesHistoryReport({ period: 'year', value: '2026' })).totals.totalVentas, 230);
   } finally {
-    [prisma.venta.findMany, prisma.gastoCaja.findMany, prisma.cierreCaja.findMany] = originals as any;
+    [prisma.venta.findMany, prisma.gastoCaja.findMany, prisma.cierreCaja.findMany, prisma.pagoCredito.findMany] = originals as any;
   }
 });
 
@@ -76,4 +77,33 @@ test('sales and closing validation rejects impossible dates and negative amounts
   assert.equal(createSaleSchema.safeParse(input).success, false);
   assert.equal(createSaleSchema.safeParse({ ...input, fechaNegocio: '2026-10-30', items: [{ ...input.items[0], cantidad: -2 }] }).success, false);
   assert.equal(createSaleSchema.safeParse({ ...input, fechaNegocio: '2026-10-30', items: [input.items[0], input.items[0]] }).success, false);
+});
+
+test('cash and QR collections count once before and after closing approval', async (t) => {
+  function mockRows(model: any, findMany: Function) {
+    const original = model.findMany;
+    t.after(() => { model.findMany = original; });
+    model.findMany = findMany;
+  }
+  mockRows(prisma.venta, async () => [{ ...sale, total: 7770 }]);
+  mockRows(prisma.gastoCaja, async () => [{ metodoPago: 'EFECTIVO', monto: 380 }]);
+  mockRows(prisma.pagoCredito, async ({ where }: any) => {
+    assert.equal(where.cuenta.sucursalId, 'branch');
+    return [{ metodoPago: 'EFECTIVO', monto: 250 }, { metodoPago: 'QR', monto: 90 }];
+  });
+  let approved = false;
+  mockRows(prisma.cierreCaja, async () => approved ? [{
+    totalCobrosCredito: 340, cobroCreditoEfectivo: 250, cobroCreditoQr: 90,
+    montoDeclarado: 7730, diferencia: 0, totalVentas: 7770, netoEfectivo: 7640, netoQr: 90,
+  }] : []);
+  for (approved of [false, true]) {
+    const { totals } = await new ReportService().getSalesHistoryReport({
+      period: 'day', value: '2026-12-30', sucursalId: 'branch',
+    });
+    assert.equal(totals.totalVentas, 7770);
+    assert.equal(totals.totalCobrosCredito, 340);
+    assert.equal(totals.netoEfectivo, 7640);
+    assert.equal(totals.netoQr, 90);
+    assert.equal(totals.totalDisponible, 7730);
+  }
 });

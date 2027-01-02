@@ -386,7 +386,7 @@ export class ReportService {
       cierresWhere.usuario = { sucursalId: params.sucursalId };
     }
 
-    const [ventas, gastos, cierres] = await Promise.all([
+    const [ventas, gastos, cierres, pagosCredito] = await Promise.all([
       prisma.venta.findMany({
         where,
         include: {
@@ -418,6 +418,13 @@ export class ReportService {
         },
         orderBy: [{ fecha: 'asc' }, { createdAt: 'asc' }],
       }),
+      prisma.pagoCredito.findMany({
+        where: {
+          fechaNegocio: { gte: range.start, lt: range.end },
+          ...(params.sucursalId ? { cuenta: { sucursalId: params.sucursalId } } : {}),
+        },
+        select: { metodoPago: true, monto: true },
+      }),
     ]);
 
     const totals = ventas.reduce((acc, venta) => {
@@ -447,11 +454,6 @@ export class ReportService {
       acc.totalCierreVentas += cierre.totalVentas;
       acc.cierreEfectivo += cierre.netoEfectivo;
       acc.cierreQr += cierre.netoQr;
-      acc.totalCobrosCredito += cierre.totalCobrosCredito;
-      acc.cobroCreditoEfectivo += cierre.cobroCreditoEfectivo;
-      acc.cobroCreditoTransferencia += cierre.cobroCreditoTransferencia;
-      acc.cobroCreditoQr += cierre.cobroCreditoQr;
-      acc.cobroCreditoTarjeta += cierre.cobroCreditoTarjeta;
       return acc;
     }, {
       cantidadCierres: 0,
@@ -460,13 +462,16 @@ export class ReportService {
       totalCierreVentas: 0,
       cierreEfectivo: 0,
       cierreQr: 0,
-      totalCobrosCredito: 0,
-      cobroCreditoEfectivo: 0,
-      cobroCreditoTransferencia: 0,
-      cobroCreditoQr: 0,
-      cobroCreditoTarjeta: 0,
     });
     Object.assign(totals, cierreTotals);
+    // Cada cobro cuenta una vez, independientemente de la aprobación del cierre.
+    for (const pago of pagosCredito) {
+      totals.totalCobrosCredito += pago.monto;
+      if (pago.metodoPago === 'EFECTIVO') totals.cobroCreditoEfectivo += pago.monto;
+      else if (pago.metodoPago === 'QR') totals.cobroCreditoQr += pago.monto;
+      else if (pago.metodoPago === 'TRANSFERENCIA') totals.cobroCreditoTransferencia += pago.monto;
+      else if (pago.metodoPago === 'TARJETA') totals.cobroCreditoTarjeta += pago.monto;
+    }
     totals.netoEfectivo = Math.max(totals.totalEfectivo + totals.cobroCreditoEfectivo - totals.gastoEfectivo, 0);
     totals.netoQr = Math.max(totals.totalQr + totals.cobroCreditoQr - totals.gastoQr, 0);
     totals.totalDisponible =
