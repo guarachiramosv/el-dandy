@@ -381,9 +381,9 @@ export class ReportService {
       estado: CashClosingStatus.APROBADO,
     };
     if (params.sucursalId) {
-      where.usuario = { sucursalId: params.sucursalId };
-      gastosWhere.usuario = { sucursalId: params.sucursalId };
-      cierresWhere.usuario = { sucursalId: params.sucursalId };
+      where.sucursalId = params.sucursalId;
+      gastosWhere.sucursalId = params.sucursalId;
+      cierresWhere.sucursalId = params.sucursalId;
     }
 
     const [ventas, gastos, cierres, pagosCredito] = await Promise.all([
@@ -472,8 +472,8 @@ export class ReportService {
       else if (pago.metodoPago === 'TRANSFERENCIA') totals.cobroCreditoTransferencia += pago.monto;
       else if (pago.metodoPago === 'TARJETA') totals.cobroCreditoTarjeta += pago.monto;
     }
-    totals.netoEfectivo = Math.max(totals.totalEfectivo + totals.cobroCreditoEfectivo - totals.gastoEfectivo, 0);
-    totals.netoQr = Math.max(totals.totalQr + totals.cobroCreditoQr - totals.gastoQr, 0);
+    totals.netoEfectivo = Math.round((totals.totalEfectivo + totals.cobroCreditoEfectivo - totals.gastoEfectivo) * 100) / 100;
+    totals.netoQr = Math.round((totals.totalQr + totals.cobroCreditoQr - totals.gastoQr) * 100) / 100;
     totals.totalDisponible =
       totals.netoEfectivo +
       totals.totalTransferencia +
@@ -494,7 +494,7 @@ export class ReportService {
     }>();
 
     ventas.forEach((venta) => {
-      const reportSucursalName = venta.usuario?.sucursal?.nombre || venta.sucursal?.nombre || 'Sucursal';
+      const reportSucursalName = venta.sucursal?.nombre || 'Sucursal';
       venta.detalles.forEach((detalle) => {
         const product = detalle.producto;
         const productKey = detalle.productoId || detalle.descripcion || detalle.id;
@@ -515,28 +515,15 @@ export class ReportService {
     });
 
     const productosVendidos = Array.from(productMap.values()).sort((a, b) => b.cantidad - a.cantidad);
-    const ventasReporte = ventas.map((venta) => ({
-      ...venta,
-      sucursal: venta.usuario?.sucursal || venta.sucursal,
-    }));
-    const gastosReporte = gastos.map((gasto) => ({
-      ...gasto,
-      sucursal: gasto.usuario?.sucursal || gasto.sucursal,
-    }));
-    const cierresReporte = cierres.map((cierre) => ({
-      ...cierre,
-      sucursal: cierre.usuario?.sucursal || cierre.sucursal,
-    }));
-
     return {
       period: params.period,
       label: range.label,
       desde: range.start,
       hasta: range.end,
       totals,
-      ventas: ventasReporte,
-      gastos: gastosReporte,
-      cierres: cierresReporte,
+      ventas,
+      gastos,
+      cierres,
       productosVendidos,
     };
   }

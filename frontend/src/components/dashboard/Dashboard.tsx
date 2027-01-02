@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Boxes, PackagePlus, ShoppingCart, Users, WalletCards } from "lucide-react";
 import { motion } from "framer-motion";
@@ -10,6 +11,11 @@ type DashboardSummary = {
   ventasHoy?: number;
   clientesNuevos?: number;
   clientesConDeuda?: number;
+  saldoPendiente?: number;
+  saldoVencido?: number;
+  cuentasVencidas?: number;
+  cierresPendientes?: number;
+  primerMesPendiente?: string;
   stockCritico?: unknown[];
   ventasPorDia?: Array<{ dia: string; total?: number }>;
   topProductos?: Array<{ codigo: string; descripcion: string; vendidos?: number }>;
@@ -27,6 +33,7 @@ export default function Dashboard() {
     fetchDashboardSummary().then(setSummary).catch((err: unknown) => setError(getErrorMessage(err)));
   }, []);
 
+  const money = (value = 0) => "Bs " + value.toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (
     <motion.main className="p-6 space-y-6 overflow-y-auto" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       {error && <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-red-200">{error}</div>}
@@ -34,9 +41,25 @@ export default function Dashboard() {
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard title="Ventas Hoy" value={`Bs ${(summary?.totalVentasHoy || 0).toLocaleString()}`} icon={<ShoppingCart size={24} className="text-primary" />} change={`${summary?.ventasHoy || 0} ventas reales`} changePositive />
         <StatCard title="Clientes Nuevos" value={summary?.clientesNuevos || 0} icon={<Users size={24} className="text-primary" />} change="Mes actual" changePositive />
-        <StatCard title="Clientes con Deuda" value={summary?.clientesConDeuda || 0} icon={<WalletCards size={24} className="text-primary" />} change="Cuentas pendientes" changePositive={false} />
+        <StatCard title="Clientes con Deuda" value={summary?.clientesConDeuda || 0} icon={<WalletCards size={24} className="text-primary" />} change="Clientes con saldo pendiente" changePositive={false} />
         <StatCard title="Stock Critico" value={summary?.stockCritico?.length || 0} icon={<AlertTriangle size={24} className="text-primary" />} change="Productos bajo minimo" changePositive={false} />
       </section>
+      {summary?.saldoPendiente !== undefined && (
+        <section className="grid gap-3 sm:grid-cols-3">
+          <Link to="/admin/clientes" className="glass-panel p-4 hover:border-primary">
+            <span className="text-sm text-gray-400">Total por cobrar</span>
+            <strong className="block text-xl text-white">{money(summary.saldoPendiente)}</strong>
+          </Link>
+          <Link to="/admin/clientes" className="glass-panel p-4 hover:border-primary">
+            <span className="text-sm text-gray-400">Saldo vencido · {summary.cuentasVencidas} cuentas</span>
+            <strong className="block text-xl text-amber-300">{money(summary.saldoVencido)}</strong>
+          </Link>
+          <Link to={summary.primerMesPendiente ? "/admin/cierres-caja?mes=" + summary.primerMesPendiente : "/admin/cierres-caja"} className="glass-panel p-4 hover:border-primary">
+            <span className="text-sm text-gray-400">Cierres pendientes de aprobación</span>
+            <strong className="block text-xl text-white">{summary.cierresPendientes}</strong>
+          </Link>
+        </section>
+      )}
 
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Panel title="Ventas por Dia">

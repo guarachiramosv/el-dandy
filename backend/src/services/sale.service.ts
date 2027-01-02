@@ -121,22 +121,11 @@ function parseDueDate(dateValue?: string | null) {
 }
 
 function sellerBusinessDayScope(usuarioId: string, sucursalId: string) {
-  return {
-    usuarioId,
-    OR: [
-      { sucursalId },
-      { usuario: { sucursalId } },
-    ],
-  };
+  return { usuarioId, sucursalId };
 }
 
 function branchBusinessDayScope(sucursalId: string) {
-  return {
-    OR: [
-      { sucursalId },
-      { usuario: { sucursalId } },
-    ],
-  };
+  return { sucursalId };
 }
 
 function emptyTotals() {
@@ -174,8 +163,8 @@ function getNetTotals(
   gastos: ReturnType<typeof emptyExpenseTotals>,
   cobrosCredito: ReturnType<typeof emptyCreditPaymentTotals> = emptyCreditPaymentTotals()
 ) {
-  const netoEfectivo = Math.max(totals.totalEfectivo + cobrosCredito.totalEfectivo - gastos.totalEfectivo, 0);
-  const netoQr = Math.max(totals.totalQr + cobrosCredito.totalQr - gastos.totalQr, 0);
+  const netoEfectivo = Math.round((totals.totalEfectivo + cobrosCredito.totalEfectivo - gastos.totalEfectivo) * 100) / 100;
+  const netoQr = Math.round((totals.totalQr + cobrosCredito.totalQr - gastos.totalQr) * 100) / 100;
   return {
     totalEfectivo: netoEfectivo,
     totalQr: netoQr,

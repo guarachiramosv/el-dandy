@@ -202,8 +202,8 @@ function buildCashClosingText(
   const grossQr = summary.totals.totalQr || 0;
   const creditPayments = summary.cobrosCredito?.totals || { totalCobrosCredito: 0, totalEfectivo: 0, totalTransferencia: 0, totalQr: 0, totalTarjeta: 0 };
   const expenses = summary.gastos?.totals || { totalGastos: 0, totalEfectivo: 0, totalQr: 0 };
-  const netCash = closing?.netoEfectivo ?? summary.netos?.totalEfectivo ?? Math.max(grossCash + creditPayments.totalEfectivo - expenses.totalEfectivo, 0);
-  const netQr = closing?.netoQr ?? summary.netos?.totalQr ?? Math.max(grossQr + creditPayments.totalQr - expenses.totalQr, 0);
+  const netCash = closing?.netoEfectivo ?? summary.netos?.totalEfectivo ?? Math.round((grossCash + creditPayments.totalEfectivo - expenses.totalEfectivo) * 100) / 100;
+  const netQr = closing?.netoQr ?? summary.netos?.totalQr ?? Math.round((grossQr + creditPayments.totalQr - expenses.totalQr) * 100) / 100;
   const declaredCash = closing?.montoDeclarado ?? options.declaredCash ?? netCash;
   const difference = closing?.diferencia ?? declaredCash - netCash;
   const notes = normalizeText(closing?.notas || options.notes || "");

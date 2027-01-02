@@ -5,7 +5,7 @@ const LOW_STOCK_THRESHOLD = 5;
 const BOLIVIA_UTC_OFFSET_HOURS = 4;
 
 export class DashboardService {
-  async getSummary() {
+  async getSummary(isAdmin = false) {
     const today = new Date();
     const boliviaTime = new Date(today.getTime() - BOLIVIA_UTC_OFFSET_HOURS * 60 * 60 * 1000);
     const startOfDay = new Date(Date.UTC(boliviaTime.getUTCFullYear(), boliviaTime.getUTCMonth(), boliviaTime.getUTCDate(), BOLIVIA_UTC_OFFSET_HOURS));
@@ -22,7 +22,9 @@ export class DashboardService {
       topProductos,
       ventasPorDia,
       clientesNuevos,
-      clientesConDeuda,
+      deudores,
+      vencidas,
+      cierresPendientes,
       ventasPorCliente,
       comprasRecientes,
       movimientosRecientes,
@@ -65,7 +67,14 @@ export class DashboardService {
         ORDER BY dia ASC
       `,
       prisma.cliente.count({ where: { createdAt: { gte: startOfMonth } } }),
-      prisma.cuentaCobrar.count({ where: { saldo: { gt: 0 } } }),
+      prisma.cuentaCobrar.groupBy({
+        by: ['clienteId'], where: { saldo: { gt: 0 } }, _sum: { saldo: true },
+      }),
+      isAdmin ? prisma.cuentaCobrar.aggregate({
+        where: { saldo: { gt: 0 }, fechaVencimiento: { lt: today } },
+        _sum: { saldo: true }, _count: true,
+      }) : null,
+      isAdmin ? prisma.cierreCaja.aggregate({ where: { estado: 'PENDIENTE' }, _count: true, _min: { fecha: true } }) : null,
       prisma.venta.groupBy({
         by: ['clienteId'],
         where: { clienteId: { not: null } },
@@ -152,7 +161,14 @@ export class DashboardService {
       topProductos: topProductosEnriched,
       ventasPorDia,
       clientesNuevos,
-      clientesConDeuda,
+      clientesConDeuda: deudores.length,
+      ...(isAdmin && {
+        saldoPendiente: deudores.reduce((sum, row) => sum + (row._sum.saldo ?? 0), 0),
+        saldoVencido: vencidas?._sum.saldo ?? 0,
+        cuentasVencidas: vencidas?._count ?? 0,
+        cierresPendientes: cierresPendientes?._count ?? 0,
+        primerMesPendiente: cierresPendientes?._min.fecha?.toISOString().slice(0, 7),
+      }),
       clientesFrecuentes,
       ventasPorCliente: ventasPorClienteEnriched,
       comprasRecientes,

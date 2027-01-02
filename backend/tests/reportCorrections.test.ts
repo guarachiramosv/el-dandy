@@ -80,12 +80,17 @@ test('sales and closing validation rejects impossible dates and negative amounts
 });
 
 test('cash and QR collections count once before and after closing approval', async (t) => {
-  function mockRows(model: any, findMany: Function) {
+  function mockRows(model: any, findMany: (...args: any[]) => Promise<unknown[]>) {
     const original = model.findMany;
     t.after(() => { model.findMany = original; });
     model.findMany = findMany;
   }
-  mockRows(prisma.venta, async () => [{ ...sale, total: 7770 }]);
+  let total = 7770;
+  mockRows(prisma.venta, async ({ where }) => {
+    assert.equal(where.sucursalId, 'branch');
+    assert.equal(where.usuario, undefined);
+    return [{ ...sale, total, usuario: { ...sale.usuario, sucursal: { nombre: 'Otra' } } }];
+  });
   mockRows(prisma.gastoCaja, async () => [{ metodoPago: 'EFECTIVO', monto: 380 }]);
   mockRows(prisma.pagoCredito, async ({ where }: any) => {
     assert.equal(where.cuenta.sucursalId, 'branch');
@@ -106,4 +111,12 @@ test('cash and QR collections count once before and after closing approval', asy
     assert.equal(totals.netoQr, 90);
     assert.equal(totals.totalDisponible, 7730);
   }
+  total = 60;
+  approved = false;
+  const report = await new ReportService().getSalesHistoryReport({
+    period: 'day', value: '2026-12-30', sucursalId: 'branch',
+  });
+  assert.equal(report.ventas[0].sucursal.nombre, 'Santa Cruz');
+  assert.equal(report.totals.netoEfectivo, -70);
+  assert.equal(report.totals.totalDisponible, 20);
 });

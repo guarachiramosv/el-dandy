@@ -338,8 +338,8 @@ export default function HistorialVentas() {
   const grossQr = summary?.totals.totalQr || 0;
   const creditPaymentTotals = summary?.cobrosCredito?.totals || { totalCobrosCredito: 0, totalEfectivo: 0, totalTransferencia: 0, totalQr: 0, totalTarjeta: 0 };
   const expenseTotals = summary?.gastos?.totals || { totalGastos: 0, totalEfectivo: 0, totalQr: 0 };
-  const expectedCash = summary?.netos?.totalEfectivo ?? Math.max(grossCash + creditPaymentTotals.totalEfectivo - expenseTotals.totalEfectivo, 0);
-  const expectedQr = summary?.netos?.totalQr ?? Math.max(grossQr + creditPaymentTotals.totalQr - expenseTotals.totalQr, 0);
+  const expectedCash = summary?.netos?.totalEfectivo ?? Math.round((grossCash + creditPaymentTotals.totalEfectivo - expenseTotals.totalEfectivo) * 100) / 100;
+  const expectedQr = summary?.netos?.totalQr ?? Math.round((grossQr + creditPaymentTotals.totalQr - expenseTotals.totalQr) * 100) / 100;
   const reconciliation = validateCashReconciliation({
     expectedCash,
     expectedQr,
@@ -473,6 +473,17 @@ export default function HistorialVentas() {
                   ))}
                 </div>
               </div>
+            )}
+            {!!summary?.cobrosCredito?.items.length && (
+              <details className="rounded-xl border border-gray-800 p-4">
+                <summary className="cursor-pointer font-semibold text-white">Cobros de crédito ({summary.cobrosCredito.items.length}) · {money(creditPaymentTotals.totalCobrosCredito)}</summary>
+                {summary.cobrosCredito.items.map(payment => (
+                  <div key={payment.id} className="mt-3 flex flex-wrap justify-between gap-2 border-t border-gray-800 pt-2 text-sm">
+                    <span>{payment.cuenta?.cliente?.nombre || "Cliente"}</span>
+                    <span>{payment.metodoPago} · <strong>{money(payment.monto)}</strong></span>
+                  </div>
+                ))}
+              </details>
             )}
             <SalesHistoryTable sales={summary?.ventas || []} money={money} onSelect={setSelectedSale} />
 

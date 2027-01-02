@@ -302,7 +302,9 @@ export default function Reportes() {
               <Stat label="Ventas" value={String(report.totals.cantidadVentas)} />
               <Stat label="Ventas efectivo" value={money(report.totals.totalEfectivo || 0)} />
               <Stat label="Ventas QR" value={money(report.totals.totalQr || 0)} />
-              <Stat label="Cobros credito" value={money(report.totals.totalCobrosCredito || 0)} />
+              <Stat label="Cobros de crédito" value={money(report.totals.totalCobrosCredito || 0)} />
+              <Stat label="Cobros de crédito · efectivo" value={money(report.totals.cobroCreditoEfectivo || 0)} />
+              <Stat label="Cobros de crédito · QR" value={money(report.totals.cobroCreditoQr || 0)} />
               <Stat label="Total ventas" value={money(report.totals.totalVentas)} />
               <Stat label="Total gastos" value={money(report.totals.totalGastos || 0)} />
               <Stat label="Queda efectivo" value={money(remainingCashAfterExpenses(report))} />

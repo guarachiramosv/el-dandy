@@ -11,7 +11,7 @@ export function businessDayStart(now = new Date()): Date {
 export async function assertPreviousCashClosed(
   db: Prisma.TransactionClient, usuarioId: string, sucursalId: string, today = businessDayStart(),
 ) {
-  const scope = { usuarioId, OR: [{ sucursalId }, { usuario: { sucursalId } }] };
+  const scope = { usuarioId, sucursalId };
   const [sales, expenses, payments, closings] = await Promise.all([
     db.venta.findMany({ where: { ...scope, fechaNegocio: { lt: today } }, select: { fechaNegocio: true } }),
     db.gastoCaja.findMany({ where: { ...scope, fechaNegocio: { lt: today } }, select: { fechaNegocio: true } }),
@@ -35,7 +35,7 @@ export class AutomaticCashClosingService {
     const today = businessDayStart(now);
     const sellers = await this.db.usuario.findMany({ where: { role: 'SELLER', activo: true }, select: { id: true, sucursalId: true, createdAt: true } });
     for (const seller of sellers) {
-      const scope = { usuarioId: seller.id, OR: [{ sucursalId: seller.sucursalId }, { usuario: { sucursalId: seller.sucursalId } }] };
+      const scope = { usuarioId: seller.id, sucursalId: seller.sucursalId };
       const [closings, sales, expenses, payments] = await Promise.all([
         this.db.cierreCaja.findMany({ where: scope, select: { fecha: true } }),
         this.db.venta.findMany({ where: scope, select: { fechaNegocio: true } }),
@@ -63,7 +63,7 @@ export class AutomaticCashClosingService {
 
   private async closeEmptyDay(seller: { id: string; sucursalId: string }, day: Date) {
     await this.db.$transaction(async tx => {
-      const scope = { usuarioId: seller.id, OR: [{ sucursalId: seller.sucursalId }, { usuario: { sucursalId: seller.sucursalId } }] };
+      const scope = { usuarioId: seller.id, sucursalId: seller.sucursalId };
       if (await tx.cierreCaja.findFirst({ where: { ...scope, fecha: day }, select: { id: true } })) return;
       const fechaNegocio = { gte: day, lt: new Date(day.getTime() + DAY) };
       const movements = await Promise.all([

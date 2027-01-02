@@ -38,7 +38,7 @@ function periodValue(period: Exclude<ReportPeriod, 'all'>, day: string, month: s
 }
 
 function branchNameFrom(item: { usuario?: { sucursal?: { nombre: string } }; sucursal?: { nombre: string } }) {
-  return item.usuario?.sucursal?.nombre || item.sucursal?.nombre || 'Sucursal';
+  return item.sucursal?.nombre || item.usuario?.sucursal?.nombre || 'Sucursal';
 }
 
 function paymentLabel(tipoVenta: string, metodoPago: string) {
@@ -101,6 +101,8 @@ function printHtml(report: SalesHistoryReport, inventory: ProductInventoryReport
           <div class="stat"><div class="label">QR</div><div class="value">${money(report.totals.totalQr)}</div></div>
           <div class="stat"><div class="label">Total ventas</div><div class="value">${money(report.totals.totalVentas)}</div></div>
           <div class="stat"><div class="label">Gastos</div><div class="value">${money(report.totals.totalGastos)}</div></div>
+          <div class="stat"><div class="label">Cobros de crédito · efectivo</div><div class="value">${money(report.totals.cobroCreditoEfectivo || 0)}</div></div>
+          <div class="stat"><div class="label">Cobros de crédito · QR</div><div class="value">${money(report.totals.cobroCreditoQr || 0)}</div></div>
           <div class="stat"><div class="label">Queda efectivo</div><div class="value">${money(report.totals.netoEfectivo)}</div></div>
           <div class="stat"><div class="label">Queda QR</div><div class="value">${money(report.totals.netoQr)}</div></div>
           <div class="stat"><div class="label">Unidades</div><div class="value">${report.totals.unidadesVendidas}</div></div>
@@ -283,6 +285,8 @@ export default function AdminReportsScreen({ session }: { session: Session }) {
             <Stat label="Credito" value={money(salesReport.totals.totalCredito)} />
             <Stat label="Total ventas" value={money(salesReport.totals.totalVentas)} />
             <Stat label="Gastos" value={money(salesReport.totals.totalGastos)} />
+            <Stat label="Cobros de crédito · efectivo" value={money(salesReport.totals.cobroCreditoEfectivo || 0)} />
+            <Stat label="Cobros de crédito · QR" value={money(salesReport.totals.cobroCreditoQr || 0)} />
             <Stat label="Queda efectivo" value={money(salesReport.totals.netoEfectivo)} />
             <Stat label="Queda QR" value={money(salesReport.totals.netoQr)} />
           </View>

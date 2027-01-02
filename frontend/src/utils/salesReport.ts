@@ -3,7 +3,7 @@ import type { ReportPeriod, SalesHistoryReport } from "../services/reports";
 export const money = (value: number) => `Bs ${value.toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const branchNameFrom = (item: { usuario?: { sucursal?: { nombre: string } }; sucursal?: { nombre: string } }) =>
-  item.usuario?.sucursal?.nombre || item.sucursal?.nombre || "Sucursal";
+  item.sucursal?.nombre || item.usuario?.sucursal?.nombre || "Sucursal";
 
 export const businessDate = (value: string) => new Date(value).toLocaleDateString("es-BO", { timeZone: "America/La_Paz" });
 export const registeredAt = (value: string) => new Date(value).toLocaleString("es-BO", { timeZone: "America/La_Paz" });
@@ -12,10 +12,10 @@ const salePaymentLabel = (tipoVenta: string, metodoPago: string) =>
   tipoVenta === "CREDITO" ? "CREDITO" : metodoPago;
 
 export const remainingCashAfterExpenses = (report: SalesHistoryReport) =>
-  Math.max((report.totals.totalEfectivo || 0) + (report.totals.cobroCreditoEfectivo || 0) - (report.totals.gastoEfectivo || 0), 0);
+  Math.round(((report.totals.totalEfectivo || 0) + (report.totals.cobroCreditoEfectivo || 0) - (report.totals.gastoEfectivo || 0)) * 100) / 100;
 
 export const remainingQrAfterExpenses = (report: SalesHistoryReport) =>
-  Math.max((report.totals.totalQr || 0) + (report.totals.cobroCreditoQr || 0) - (report.totals.gastoQr || 0), 0);
+  Math.round(((report.totals.totalQr || 0) + (report.totals.cobroCreditoQr || 0) - (report.totals.gastoQr || 0)) * 100) / 100;
 
 export const saleDetailRowsFrom = (report: SalesHistoryReport) =>
   report.ventas.flatMap((sale) => {
@@ -125,6 +125,8 @@ export const salesReportPdfBytes = (report: SalesHistoryReport, sucursal: string
     { kind: "section", cells: ["Resumen de caja"] },
     { kind: "summary", cells: ["Ventas en efectivo", money(report.totals.totalEfectivo || 0)] },
     { kind: "summary", cells: ["Ventas por QR", money(report.totals.totalQr || 0)] },
+    { kind: "summary", cells: ["Cobros de credito en efectivo", money(report.totals.cobroCreditoEfectivo || 0)] },
+    { kind: "summary", cells: ["Cobros de credito por QR", money(report.totals.cobroCreditoQr || 0)] },
     { kind: "summary", cells: ["Total ventas EFECTIVO + QR", money((report.totals.totalEfectivo || 0) + (report.totals.totalQr || 0))] },
     { kind: "summary", cells: ["Gastos en efectivo", money(report.totals.gastoEfectivo || 0)] },
     { kind: "summary", cells: ["Gastos por QR", money(report.totals.gastoQr || 0)] },

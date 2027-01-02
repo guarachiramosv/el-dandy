@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Banknote, CreditCard, FileText, Minus, PackageOpen, Plus, QrCode, Receipt, ShoppingCart, Trash2 } from "lucide-react";
 import type { PaymentMethod } from "../../types";
 import { productImageUrl } from "../../utils/images";
@@ -29,6 +30,9 @@ interface CurrentSalePanelProps {
 }
 
 export function CurrentSalePanel(props: CurrentSalePanelProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const discountText = draft !== null && Number(draft.replace(",", ".") || 0) === props.discount
+    ? draft : String(props.discount || "");
   return (
     <aside className="flex min-h-[620px] min-w-0 flex-col overflow-hidden rounded-md border border-gray-800 bg-[#15171a] xl:sticky xl:top-0 xl:max-h-[calc(100vh-6.5rem)]">
       <div className="flex h-[72px] shrink-0 items-center justify-between border-b border-gray-800 px-4">
@@ -86,7 +90,15 @@ export function CurrentSalePanel(props: CurrentSalePanelProps) {
           <div className="flex items-center justify-between text-gray-400"><span>Subtotal</span><span className="font-semibold text-gray-200">{money(props.subtotal)}</span></div>
           <label className="flex items-center justify-between gap-4 text-gray-400">
             <span>Descuento (Bs)</span>
-            <input type="number" min="0" max={props.subtotal} step="0.01" inputMode="decimal" value={props.discount} onChange={(event) => props.onDiscountChange(event.target.valueAsNumber)} className="h-9 w-32 rounded border border-gray-700 bg-[#0f1113] px-3 text-right text-sm text-white outline-none focus:border-primary" />
+            <input type="text" inputMode="decimal" placeholder="0" aria-label="Descuento"
+              value={discountText}
+              onBlur={() => setDraft(null)}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (!/^[0-9]*(?:[.,][0-9]{0,2})?$/.test(value)) return;
+                setDraft(value);
+                props.onDiscountChange(Number(value.replace(",", ".")) || 0);
+              }} className="h-9 w-32 rounded border border-gray-700 bg-[#0f1113] px-3 text-right text-sm text-white outline-none focus:border-primary" />
           </label>
           <div className="flex items-center justify-between border-t border-gray-700 pt-3"><span className="text-lg font-bold text-white">Total</span><span className="text-2xl font-black text-primary">{money(props.total)}</span></div>
         </div>

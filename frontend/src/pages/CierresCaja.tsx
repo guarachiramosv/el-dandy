@@ -18,7 +18,10 @@ export default function CierresCaja() {
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [month, setMonth] = useState(currentMonth);
+  const [month, setMonth] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get("mes");
+    return requested && /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(requested) ? requested : currentMonth;
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -104,12 +107,15 @@ export default function CierresCaja() {
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Stat label="Cobros de crédito · efectivo" value={money(closing.cobroCreditoEfectivo || 0)} />
+              <Stat label="Cobros de crédito · QR" value={money(closing.cobroCreditoQr || 0)} />
               <Stat label="Efectivo neto" value={money(closing.netoEfectivo)} />
               <Stat label="QR neto" value={money(closing.netoQr)} />
               <Stat label="Efectivo contado" value={money(closing.montoDeclarado)} />
               <Stat label="Diferencia efectivo" value={`${closing.diferencia > 0 ? "+" : ""}${money(closing.diferencia)}`} alert={Math.abs(closing.diferencia) > 0.01} />
             </div>
 
+            <ClosingBalanceWarning closing={closing} />
             {closing.notas && <p className="mt-4 rounded-lg bg-white/[0.04] p-3 text-sm text-gray-300"><strong>Nota del vendedor:</strong> {closing.notas}</p>}
             {closing.motivoObservacion && (
               <p className="mt-3 flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100"><AlertTriangle size={18} className="shrink-0" /> {closing.motivoObservacion}</p>
@@ -138,6 +144,19 @@ export default function CierresCaja() {
         ))}
       </div>
     </div>
+  );
+}
+
+function ClosingBalanceWarning({ closing }: { closing: CashClosing }) {
+  const cash = Math.round((closing.totalEfectivo + closing.cobroCreditoEfectivo - closing.gastoEfectivo) * 100) / 100;
+  const qr = Math.round((closing.totalQr + closing.cobroCreditoQr - closing.gastoQr) * 100) / 100;
+  const mismatch = cash !== closing.netoEfectivo || qr !== closing.netoQr;
+  if (!mismatch && cash >= 0 && qr >= 0) return null;
+  return (
+    <p className="mt-3 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-200">
+      {mismatch ? "El cierre guardado difiere de sus movimientos." : "Los gastos superan los ingresos en un medio de pago."}
+      {" "}Saldo según movimientos · Efectivo {money(cash)} · QR {money(qr)}
+    </p>
   );
 }
 
